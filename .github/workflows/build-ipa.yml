@@ -1,0 +1,56 @@
+name: 云端编译 SnoreGuard IPA
+
+# 公开仓库：macOS runner 免费且不限分钟
+# 私有仓库：每月 2000 分钟免费额度（macOS 按 10 倍计费，约 200 分钟）
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'SnoreGuard/**'
+      - 'SnoreGuard.xcodeproj/**'
+      - '.github/workflows/build-ipa.yml'
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 先验证 Swift 编译（模拟器目标，快速暴露语法错误）
+        run: |
+          xcodebuild -project SnoreGuard.xcodeproj \
+            -target SnoreGuard \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath build_check \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: 编译真机未签名 App
+        run: |
+          xcodebuild -project SnoreGuard.xcodeproj \
+            -target SnoreGuard \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: 打包成 IPA（供 Windows 侧载工具用免费 Apple ID 重签名）
+        run: |
+          APP="build/Build/Products/Release-iphoneos/SnoreGuard.app"
+          if [ ! -d "$APP" ]; then echo "未找到 $APP"; exit 1; fi
+          mkdir -p Payload
+          rm -rf Payload/SnoreGuard.app
+          cp -R "$APP" Payload/
+          zip -qry SnoreGuard.ipa Payload
+          ls -lh SnoreGuard.ipa
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnoreGuard-IPA
+          path: SnoreGuard.ipa
+          retention-days: 30
