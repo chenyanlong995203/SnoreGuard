@@ -1,7 +1,6 @@
 name: 云端编译 SnoreGuard IPA
 
 # 公开仓库：macOS runner 免费且不限分钟
-# 私有仓库：每月 2000 分钟免费额度（macOS 按 10 倍计费，约 200 分钟）
 on:
   workflow_dispatch:
   push:
@@ -24,7 +23,7 @@ jobs:
             -target SnoreGuard \
             -configuration Debug \
             -sdk iphonesimulator \
-            -derivedDataPath build_check \
+            SYMROOT=build_check \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
 
@@ -34,13 +33,13 @@ jobs:
             -target SnoreGuard \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
+            SYMROOT=build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
 
       - name: 打包成 IPA（供 Windows 侧载工具用免费 Apple ID 重签名）
         run: |
-          APP="build/Build/Products/Release-iphoneos/SnoreGuard.app"
+          APP="build/Release-iphoneos/SnoreGuard.app"
           if [ ! -d "$APP" ]; then echo "未找到 $APP"; exit 1; fi
           mkdir -p Payload
           rm -rf Payload/SnoreGuard.app
